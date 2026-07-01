@@ -1,0 +1,159 @@
+function TasbeehView({ onBack }: any) {
+  const DHIKR_OPTIONS = [
+    { id: 1, text: 'SubhanAllah', arabic: 'سُبْحَانَ ٱللَّٰهِ', color: '#107050', target: 33 },
+    { id: 2, text: 'Alhamdulillah', arabic: 'ٱلْحَمْدُ لِلَّٰهِ', color: '#2D5A27', target: 33 },
+    { id: 3, text: 'Allahuakbar', arabic: 'ٱللَّٰهُ أَكْبَرُ', color: '#B68D40', target: 33 },
+    { id: 4, text: 'La ilaha illallah', arabic: 'لَا إِلَٰهَ إِلَّا ٱللَّٰهُ', color: '#8B7355', target: 100 }
+  ];
+
+  const [counts, setCounts] = useState<{ [key: number]: number }>({ 1: 0, 2: 0, 3: 0, 4: 0 });
+  const [selectedDhikr, setSelectedDhikr] = useState(DHIKR_OPTIONS[0]);
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const beadRotate = useRef(new Animated.Value(0)).current;
+
+  const currentCount = counts[selectedDhikr.id];
+
+  // Sync bead rotation when switching dhikr
+  useEffect(() => {
+    beadRotate.setValue(currentCount);
+  }, [selectedDhikr.id, beadRotate, currentCount]);
+
+  const handleTap = () => {
+    const newCount = currentCount + 1;
+    setCounts(prev => ({ ...prev, [selectedDhikr.id]: newCount }));
+    
+    // Scale animation
+    Animated.sequence([
+      Animated.timing(scaleAnim, { toValue: 1.1, duration: 100, useNativeDriver: true }),
+      Animated.timing(scaleAnim, { toValue: 1, duration: 100, useNativeDriver: true })
+    ]).start();
+
+    // Bead rotation
+    Animated.timing(beadRotate, {
+      toValue: newCount,
+      duration: 300,
+      useNativeDriver: true
+    }).start();
+  };
+
+  const handleReset = () => {
+    setCounts(prev => ({ ...prev, [selectedDhikr.id]: 0 }));
+    Animated.timing(beadRotate, {
+      toValue: 0,
+      duration: 300,
+      useNativeDriver: true
+    }).start();
+  };
+
+  const spin = beadRotate.interpolate({ 
+    inputRange: [0, selectedDhikr.target], 
+    outputRange: ['0deg', '360deg'] 
+  });
+
+  const progress = (currentCount / selectedDhikr.target) * 100;
+
+  return (
+    <SafeAreaView style={styles.modulePage}>
+      <Header onBack={onBack} title="Tasbeeh Counter" />
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 100 }}>
+        {/* Dhikr Selection */}
+        <View style={styles.dhikrSelectionContainer}>
+          <Text style={styles.dhikrSelectionTitle}>Select Dhikr</Text>
+          <View style={styles.dhikrOptionsGrid}>
+            {DHIKR_OPTIONS.map(option => (
+              <TouchableOpacity
+                key={option.id}
+                style={[
+                  styles.dhikrOptionCard,
+                  selectedDhikr.id === option.id && { 
+                    borderColor: option.color, 
+                    borderWidth: 3,
+                    backgroundColor: `${option.color}10`
+                  }
+                ]}
+                onPress={() => setSelectedDhikr(option)}
+              >
+                <Text style={[styles.dhikrArabicText, { color: option.color }]}>{option.arabic}</Text>
+                <Text style={styles.dhikrEnglishText}>{option.text}</Text>
+                <View style={styles.dhikrCountBadge}>
+                  <Text style={[styles.dhikrCountText, { color: option.color }]}>
+                    {counts[option.id]}/{option.target}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        {/* Main Counter */}
+        <View style={styles.tasbeehMainContainer}>
+          <View style={[styles.progressRing, { borderColor: selectedDhikr.color }]}>
+            <View style={[styles.progressFill, { 
+              borderColor: selectedDhikr.color,
+              borderTopWidth: progress > 0 ? 8 : 0,
+              borderRightWidth: progress > 25 ? 8 : 0,
+              borderBottomWidth: progress > 50 ? 8 : 0,
+              borderLeftWidth: progress > 75 ? 8 : 0,
+            }]} />
+          </View>
+          
+          <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+            <TouchableOpacity 
+              onPress={handleTap} 
+              style={[styles.modernCounterCircle, { 
+                backgroundColor: selectedDhikr.color,
+                shadowColor: selectedDhikr.color 
+              }]}
+            >
+              <Text style={styles.modernDhikrArabic}>{selectedDhikr.arabic}</Text>
+              <Text style={styles.modernDhikrEnglish}>{selectedDhikr.text}</Text>
+              <Text style={styles.modernCountNumber}>{currentCount}</Text>
+              <Text style={styles.modernTargetText}>of {selectedDhikr.target}</Text>
+            </TouchableOpacity>
+          </Animated.View>
+
+          {/* Decorative Beads */}
+          <View style={styles.beadTrackContainer}>
+            <Animated.View style={[styles.rotatingTrack, { transform: [{ rotate: spin }] }]}>
+              {[...Array(12)].map((_, i) => (
+                <View 
+                  key={i} 
+                  style={[
+                    styles.modernBead, 
+                    { 
+                      backgroundColor: selectedDhikr.color,
+                      transform: [{ rotate: `${i * 30}deg` }, { translateY: -160 }] 
+                    }
+                  ]} 
+                />
+              ))}
+            </Animated.View>
+          </View>
+        </View>
+
+        {/* Milestone Indicators */}
+        {currentCount > 0 && (
+          <View style={styles.milestoneContainer}>
+            {currentCount === selectedDhikr.target && (
+              <View style={[styles.milestoneCard, { backgroundColor: `${selectedDhikr.color}20` }]}>
+                <Ionicons name="checkmark-circle" size={24} color={selectedDhikr.color} />
+                <Text style={[styles.milestoneText, { color: selectedDhikr.color }]}>
+                  Target Completed! ✨
+                </Text>
+              </View>
+            )}
+          </View>
+        )}
+      </ScrollView>
+
+      {/* Floating Reset Button */}
+      <TouchableOpacity 
+        style={[styles.floatingResetButton, { backgroundColor: selectedDhikr.color }]} 
+        onPress={handleReset}
+      >
+        <Ionicons name="refresh" size={24} color="white" />
+        <Text style={styles.floatingResetText}>Reset</Text>
+      </TouchableOpacity>
+    </SafeAreaView>
+  );
+}
